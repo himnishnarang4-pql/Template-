@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>क्रिसमस कार्ड बनाएँ | E-Card Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Great+Vibes&family=Mukta:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#10233f,#3a0a18) fixed;color:#fff;font-family:Mukta,sans-serif;padding:14px}
+main{max-width:420px;margin:auto}
+canvas{box-shadow:0 0 30px #ffd84d55;width:100%;border-radius:16px;display:block}
+label{display:block;margin-top:12px;font-weight:700}
+input,textarea{width:100%;margin-top:4px;padding:10px;border:0;border-radius:8px;font:16px Mukta,sans-serif;background:#fff;color:#111}
+input[type=range]{padding:0;background:none}
+.row{display:flex;gap:8px;margin-top:12px}
+button{flex:1;padding:12px;border:0;border-radius:8px;font:700 16px Mukta,sans-serif;background:#fff;color:#10233f}
+#send{background:#25d366;color:#04230f}
+</style>
+</head>
+<body>
+<main>
+<p style="text-align:center;margin:0 0 8px">🎵 धुन के लिए कहीं भी टैप करें</p>
+<div style="position:relative"><canvas id="c" width="1080" height="1350" aria-label="आपका क्रिसमस कार्ड"></canvas><a href="https://ecardstudio.netlify.app/" target="_blank" rel="noopener" aria-label="E-Card Studio वेबसाइट खोलें" style="position:absolute;left:22%;right:22%;bottom:0;height:6%"></a></div>
+<label>आपका नाम<input id="name" maxlength="28" placeholder="यहाँ नाम लिखें"></label>
+<label>संदेश<textarea id="msg" rows="2" maxlength="90">आपको और आपके परिवार को क्रिसमस की ढेर सारी शुभकामनाएँ!</textarea></label>
+<label>अपनी फोटो<input id="photo" type="file" accept="image/*"></label>
+<label>फोटो ज़ूम<input id="zoom" type="range" min="1" max="3" step="0.05" value="1"></label>
+<label>फोटो ऊपर-नीचे<input id="move" type="range" min="-1" max="1" step="0.05" value="0"></label>
+<div class="row"><button id="send">सबको भेजें</button><button id="save">फोटो डाउनलोड करें</button></div>
+<p id="note" role="status"></p>
+<p style="text-align:center"><a href="https://ecardstudio.netlify.app/" target="_blank" rel="noopener" style="display:block;padding:12px;border-radius:8px;background:#ffd84d;color:#10233f;font-weight:700;text-decoration:none">अपना कार्ड या वेबसाइट बनवाएँ: E-Card Studio →</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d');
+const themes=[['#c1121f','#5c0410','#ffd166'],['#1d4e89','#071a33','#ffe8a3'],['#1b7a4b','#06311f','#ffcf56']];
+let t=0,img=null;
+const snow=Array.from({length:90},()=>({x:Math.random()*1080,y:Math.random()*1350,r:2+Math.random()*5,s:.6+Math.random()*1.8}));
+
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function circle(a,b,r,color){x.fillStyle=color;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function glow(a,b,r,color,blur){x.save();x.shadowColor=color;x.shadowBlur=blur;circle(a,b,r,color);x.restore()}
+function goldFill(y1,y2){const g=x.createLinearGradient(0,y1,0,y2);g.addColorStop(0,'#fff6c9');g.addColorStop(.55,'#ffc93c');g.addColorStop(1,'#d68a00');return g}
+function star(a,b,r,color){x.fillStyle=color;x.beginPath();for(let i=0;i<10;i++){const q=i*Math.PI/5-Math.PI/2,d=i%2?r*.45:r;x.lineTo(a+Math.cos(q)*d,b+Math.sin(q)*d)}x.fill()}
+function tree(a,b,s){
+  for(let i=0;i<3;i++){x.fillStyle=['#0d5c36','#11703f','#168a4c'][i];x.beginPath();x.moveTo(a,b-s*(2.3-i*.1)+i*s*-.35);x.lineTo(a-s*(1-i*.2),b-s*(.4+i*.55));x.lineTo(a+s*(1-i*.2),b-s*(.4+i*.55));x.fill()}
+  star(a,b-s*2.35,s*.22,'#ffd84d');
+  [[-.4,.6],[.35,.8],[-.1,1.25],[.2,1.6]].forEach((p,i)=>glow(a+p[0]*s,b-p[1]*s,s*.08,['#ff4d4d','#ffd84d','#5ad1ff','#fff'][i],14));
+}
+function gift(a,b,w,box,band){x.fillStyle=box;x.fillRect(a,b,w,w*.8);x.fillStyle=band;x.fillRect(a+w*.42,b,w*.16,w*.8);x.fillRect(a-6,b-8,w+12,18);circle(a+w*.38,b-18,14,band);circle(a+w*.62,b-18,14,band)}
+function lines(text,y,size,gap){
+  x.font=`700 ${size}px Mukta`;let line='';
+  for(const w of text.split(/\s+/)){
+    if(line&&x.measureText(line+' '+w).width>860){x.fillText(line,540,y);y+=gap;line=w}
+    else line=line?line+' '+w:w;
+  }
+  x.fillText(line,540,y,900);
+}
+function draw(){
+  const [top,bottom]=themes[t],now=still?0:Date.now()/1000;
+  const g=x.createRadialGradient(540,690,100,540,690,900);g.addColorStop(0,top);g.addColorStop(.55,bottom);g.addColorStop(1,'#05040a');
+  x.fillStyle=g;x.fillRect(0,0,1080,1350);
+  // गरम बोके लाइटें
+  for(let i=0;i<34;i++){x.globalAlpha=.16+.12*Math.sin(now+i);glow((i*383)%1080,(i*271)%1350,14+(i*7)%40,'#ffcf73',35)}
+  x.globalAlpha=1;x.textAlign='center';
+  x.save();x.shadowColor='#ffb84d';x.shadowBlur=25;x.fillStyle=goldFill(60,300);
+  x.font='120px "Great Vibes"';x.fillText('Merry',540,135);
+  x.font='205px "Great Vibes"';x.fillText('Christmas',540,285,1000);x.restore();
+  // बड़ा स्नो ग्लोब
+  glow(540,690,372,'#ffd98a',90);
+  x.save();x.beginPath();x.arc(540,690,370,0,7);x.clip();
+  x.fillStyle='#1b2440';x.fillRect(170,320,740,740);
+  if(img){
+    const s=Math.max(740/img.width,740/img.height)*$('zoom').value,w=img.width*s,h=img.height*s;
+    x.drawImage(img,540-w/2,690-h/2+$('move').value*(h-740)/2,w,h);
+  }else{x.fillStyle='#fff';x.font='700 56px Mukta';x.fillText('आपकी फोटो',540,705)}
+  const v=x.createRadialGradient(540,690,240,540,690,370);v.addColorStop(0,'#0000');v.addColorStop(1,'#000a');
+  x.fillStyle=v;x.fillRect(170,320,740,740);
+  for(const f of snow)circle(170+f.x*.685,320+f.y*.548,f.r*.8,'#ffffffcc');
+  x.restore();
+  x.strokeStyle=goldFill(320,1060);x.lineWidth=12;x.beginPath();x.arc(540,690,374,0,7);x.stroke();
+  x.lineCap='round';x.strokeStyle='#ffffff99';x.lineWidth=16;x.beginPath();x.arc(540,690,340,3.55,4.3);x.stroke();
+  // बेस और नाम
+  x.save();x.shadowColor='#000a';x.shadowBlur=30;x.fillStyle=goldFill(1020,1180);
+  x.beginPath();x.roundRect(230,1030,620,140,28);x.fill();x.restore();
+  x.fillStyle='#2a0a10';x.font='700 70px Mukta';x.fillText($('name').value||'आपका नाम',540,1125,560);
+  x.fillStyle='#fff6dc';lines($('msg').value,1228,38,50);
+  x.fillStyle='#ffe9a8';x.font='700 28px Mukta';x.fillText('ecardstudio.netlify.app',540,1335);x.fillRect(540-x.measureText('ecardstudio.netlify.app').width/2,1340,x.measureText('ecardstudio.netlify.app').width,2);
+  for(const f of snow)circle(f.x,f.y,f.r*.5,'#ffffff77');
+}
+function loop(){
+  if(!still)for(const f of snow){f.y+=f.s;if(f.y>1350)f.y=-10}
+  draw();requestAnimationFrame(loop);
+}
+$('photo').onchange=e=>{
+  const file=e.target.files[0];if(!file)return;
+  const i=new Image();
+  i.onload=()=>{img=i;$('note').textContent=''};
+  i.onerror=()=>$('note').textContent='यह फोटो नहीं खुली। JPG या PNG फोटो चुनें।';
+  i.src=URL.createObjectURL(file);
+};
+const blob=()=>new Promise(r=>c.toBlob(r,'image/png'));
+function download(b){
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='christmas-card.png';a.click();
+  $('note').textContent='कार्ड डाउनलोड हो रहा है। अब इसे WhatsApp पर भेज दें।';
+}
+$('save').onclick=async()=>download(await blob());
+// क्रिसमस धुन (पारंपरिक)
+const freq={d:293.66,e:329.63,f:369.99,g:392,a:440,b:493.88,C:523.25};
+const tune='d2 g2 g1 a1 g1 f1 e2 e2 e2 a2 a1 b1 a1 g1 f2 d2 d2 b2 b1 C1 b1 a1 g2 e2 d1 d1 e2 a2 f2 g4'.split(' ');
+let ac=null,out=null,bus=null,timer=null;
+function play(){
+  clearTimeout(timer);if(bus)bus.disconnect();
+  bus=ac.createGain();bus.connect(ac.destination);bus.connect(out);
+  let at=ac.currentTime+.05;
+  for(const n of tune){
+    const len=n[1]*.2,o=ac.createOscillator(),v=ac.createGain();
+    o.type='triangle';o.frequency.value=freq[n[0]]*2;
+    v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(.25,at+.02);v.gain.exponentialRampToValueAtTime(.001,at+len);
+    o.connect(v);v.connect(bus);o.start(at);o.stop(at+len);at+=len;
+  }
+  timer=setTimeout(play,(at-ac.currentTime+.6)*1000);
+}
+function startMusic(){
+  const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+  if(!ac){ac=new A();out=ac.createMediaStreamDestination();play()}
+  ac.resume();
+}
+document.addEventListener('click',startMusic);
+let video=null;
+const reset=()=>{video=null;$('send').textContent='वीडियो बनाएँ'};
+['name','msg','photo','zoom','move'].forEach(id=>$(id).addEventListener('input',reset));
+reset();
+function record(){
+  const type=window.MediaRecorder&&['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  if(!type||!c.captureStream){$('note').textContent='इस ब्राउज़र में वीडियो नहीं बनता। लिंक Chrome में खोलें।';return}
+  startMusic();
+  const stream=c.captureStream(30);
+  if(ac){play();out.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr))}
+  const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:1200000,audioBitsPerSecond:64000}),parts=[];
+  rec.ondataavailable=e=>parts.push(e.data);
+  rec.onstop=()=>{
+    const ext=type.includes('mp4')?'mp4':'webm';
+    video=new File(parts,'christmas-card.'+ext,{type:'video/'+ext});
+    $('send').disabled=false;$('send').textContent='अब सबको भेजें';
+    $('note').textContent='वीडियो तैयार है।';
+  };
+  $('send').disabled=true;$('note').textContent='वीडियो बन रहा है, 13 सेकंड रुकें…';
+  rec.start();setTimeout(()=>rec.stop(),12800);
+}
+$('send').onclick=async()=>{
+  if(!video)return record();
+  if(navigator.canShare&&navigator.canShare({files:[video]})){
+    try{await navigator.share({files:[video]});return}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(video);a.download=video.name;a.click();
+  $('note').textContent='वीडियो डाउनलोड हो रहा है। अब इसे WhatsApp पर भेज दें।';
+};
+document.fonts.load('700 48px Mukta','क');document.fonts.load('120px "Great Vibes"');document.fonts.load('700 112px "Mountains of Christmas"');
+loop();
+</script>
+</body>
+</html>
